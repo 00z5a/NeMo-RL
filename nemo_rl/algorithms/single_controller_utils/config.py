@@ -2257,7 +2257,7 @@ def resolve_grpo_chunk_alignment(master_config: MasterConfig, policy_dp: int) ->
 def validate_automodel_grpo_chunk_alignment(
     master_config: MasterConfig, policy_dp: int
 ) -> None:
-    """Reject a static AutoModel streaming floor that aligns to the whole step."""
+    """Reject an AutoModel streaming floor that aligns to the whole step."""
     policy = master_config.policy
     automodel = policy.get("automodel_cfg")
     grpo = master_config.grpo
@@ -2323,9 +2323,6 @@ def _validate_automodel_single_controller_config(master_config: MasterConfig) ->
             and not cast(VllmConfig, generation)["vllm_cfg"]["async_engine"]
         ),
         "policy.sequence_packing.enabled": policy["sequence_packing"]["enabled"],
-        "policy.dynamic_batching.enabled with streaming": (
-            policy["dynamic_batching"]["enabled"] and streaming
-        ),
         "policy.automodel_cfg.tensor_parallel_size": (
             automodel["tensor_parallel_size"] != 1
         ),
@@ -2356,7 +2353,7 @@ def _validate_automodel_single_controller_config(master_config: MasterConfig) ->
         raise ValueError(
             "AutoModel SC supports text GRPO on in_order sampling, full-batch or "
             "streaming, no prompt drops, disaggregated async vLLM, fixed "
-            "microbatches or full-batch dynamic batching, FSDP2 with TP=1, "
+            "microbatches or dynamic batching, FSDP2 with TP=1, "
             "and unquantized bf16/fp32 full-parameter training. "
             f"Unsupported: {', '.join(rejected)}"
         )
