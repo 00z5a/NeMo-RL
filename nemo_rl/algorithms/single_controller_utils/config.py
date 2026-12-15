@@ -2290,7 +2290,6 @@ def _validate_automodel_single_controller_config(master_config: MasterConfig) ->
     algo_cfg = algo_config(master_config)
     async_cfg = master_config.async_rl
     sampler = async_cfg.sampler
-    streaming = async_cfg.min_groups_for_streaming_train < algo_cfg.num_prompts_per_step
     generation = policy["generation"]
     lora = automodel.get("lora_cfg")
     draft = policy.get("draft")
@@ -2299,7 +2298,7 @@ def _validate_automodel_single_controller_config(master_config: MasterConfig) ->
     unsupported = {
         "ppo": is_ppo_run(master_config),
         "loss_fn.positive_example_nll_weight": (
-            streaming and master_config.loss_fn.positive_example_nll_weight != 0
+            master_config.loss_fn.positive_example_nll_weight != 0
         ),
         "on_policy_distillation.enabled": opd_module.is_opd_enabled(master_config),
         "grpo.use_dynamic_sampling": algo_cfg.use_dynamic_sampling,
@@ -2372,7 +2371,15 @@ def _validate_automodel_single_controller_config(master_config: MasterConfig) ->
             * sequence_round
         )
         for budget_key in ("train_mb_tokens", "logprob_mb_tokens"):
-            if dynamic[budget_key] <= 0 or dynamic[budget_key] < padded_max:
+            if budget_key == "logprob_mb_tokens" and not any(
+                logprob_passes_required(master_config, algo_cfg)
+            ):
+                continue
+            if (
+                budget_key not in dynamic
+                or dynamic[budget_key] <= 0
+                or dynamic[budget_key] < padded_max
+            ):
                 raise ValueError(
                     f"AutoModel SC dynamic {budget_key} must fit the padded "
                     f"max_total_sequence_length ({padded_max})"
