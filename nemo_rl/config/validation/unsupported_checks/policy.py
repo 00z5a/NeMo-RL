@@ -74,9 +74,6 @@ def _check_automodel(
             "policy.automodel_cfg.tensor_parallel_size": (
                 automodel["tensor_parallel_size"] != 1
             ),
-            "policy.router_replay.enabled with context_parallel_size > 1": (
-                router_replay is not None and router_replay["enabled"] and cp_enabled
-            ),
             "policy.automodel_cfg.dp_replicate_size": (
                 automodel.get("dp_replicate_size") not in (None, 1)
             ),
@@ -97,7 +94,7 @@ def _check_automodel(
             raise_unsupported_feature(
                 feature=", ".join(enabled),
                 condition="using an Automodel policy with SingleController",
-                suggestion="use full-parameter text training in bf16 or fp32 with fixed microbatches and TP=1; disable router replay when CP>1.",
+                suggestion="use full-parameter text training in bf16 or fp32 with fixed microbatches and TP=1.",
             )
 
     # sft v2 policy backend
