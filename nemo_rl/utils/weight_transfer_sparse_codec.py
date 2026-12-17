@@ -241,7 +241,10 @@ class DeltaCompressionTracker:
             current = tensor.detach().cpu().contiguous()
             baseline_bits = integer_view(baseline).view(-1)
             current_bits = integer_view(current).view(-1)
-            locations = current_bits.ne(baseline_bits).nonzero().view(-1)
+            # np.flatnonzero is several times faster than torch's CPU nonzero on one intra-op
+            # thread, which Ray gives an actor without num_cpus (OMP_NUM_THREADS=1).
+            changed = current_bits.ne(baseline_bits).numpy()
+            locations = torch.from_numpy(np.flatnonzero(changed))
             total_elements += current.numel()
             changed_elements += locations.numel()
             if locations.numel():
