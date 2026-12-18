@@ -235,6 +235,38 @@ def test_delta_tracker_xor_encodes_against_baseline() -> None:
     assert torch.equal(tracker.baseline["weight"], tensor)
 
 
+@pytest.mark.parametrize("intra_op_threads", [1, 2])
+def test_delta_tracker_finds_changes_with_any_intra_op_threads(
+    intra_op_threads: int,
+) -> None:
+    previous_threads = torch.get_num_threads()
+    torch.set_num_threads(intra_op_threads)
+    try:
+        tracker = _delta_tracker("xor")
+        tensor = torch.arange(4096, dtype=torch.float32)
+        baseline = tensor.clone()
+        tracker.snapshot_baseline([("weight", tensor)])
+        changed_locations = torch.tensor([0, 7, 8, 1000, 4095])
+        tensor[changed_locations] += 1
+
+        (locations, value_groups, metadata), changed, total = (
+            tracker.prepare_sparse_delta_payload([("weight", tensor)])
+        )
+    finally:
+        torch.set_num_threads(previous_threads)
+
+    assert (changed, total) == (5, 4096)
+    decoded = sparse_locations_for_item(metadata[0], locations, device="cpu")
+    assert decoded.dtype == torch.int64
+    assert torch.equal(decoded, changed_locations)
+    assert torch.equal(
+        value_groups[0],
+        tensor.view(torch.int32)[changed_locations].bitwise_xor(
+            baseline.view(torch.int32)[changed_locations]
+        ),
+    )
+
+
 def test_delta_tracker_uses_overwrite_for_receiver_incompatible_weights() -> None:
     tracker = _delta_tracker("xor")
     weight = torch.tensor([1.0])
